@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { FiMenu, FiLogOut, FiBookOpen } from 'react-icons/fi';
 
 const Sidebar = ({ title, subtitle, user, navItems, onLogout }) => {
   const [open, setOpen] = useState(false);
@@ -18,14 +19,14 @@ const Sidebar = ({ title, subtitle, user, navItems, onLogout }) => {
         boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
         alignItems: 'center', gap: 12
       }} className="mobile-topbar">
-        <button className="hamburger" onClick={() => setOpen(true)}>☰</button>
+        <button className="hamburger" aria-label="Open navigation" aria-expanded={open} onClick={() => setOpen(value => !value)}><FiMenu /></button>
         <span style={{ fontWeight: 700, fontSize: 16 }}>{title}</span>
       </div>
 
       {/* Sidebar */}
       <div className={`sidebar ${open ? 'open' : ''}`}>
         <div className="sidebar-header">
-          <div className="sidebar-logo">🎓</div>
+          <div className="sidebar-logo"><FiBookOpen /></div>
           <div>
             <div className="sidebar-title">{title}</div>
             <div className="sidebar-subtitle">{subtitle}</div>
@@ -51,6 +52,7 @@ const Sidebar = ({ title, subtitle, user, navItems, onLogout }) => {
               key={item.path}
               to={item.path}
               className={location.pathname === item.path ? 'active' : ''}
+              aria-current={location.pathname === item.path ? 'page' : undefined}
               onClick={() => setOpen(false)}
             >
               <span>{item.icon}</span> {item.label}
@@ -60,7 +62,7 @@ const Sidebar = ({ title, subtitle, user, navItems, onLogout }) => {
 
         <div className="sidebar-footer">
           <button className="btn-logout" onClick={onLogout}>
-            🚪 Logout
+            <FiLogOut /> Logout
           </button>
         </div>
       </div>

@@ -31,8 +31,17 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  const register = async (details) => {
+    const res = await api.post('/auth/register', details);
+    setUser(res.data);
+  };
+  const refreshUser = async () => {
+    const res = await api.get('/auth/me');
+    setUser(res.data);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, register, refreshUser, logout, loading }}>
       {children}
     </AuthContext.Provider>
   );

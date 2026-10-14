@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getStudents, addStudent, deleteStudent } = require('../controllers/studentController');
+const { getStudents, addStudent, deleteStudent, getMyProfile, bulkImportStudents } = require('../controllers/studentController');
 const { protect, admin } = require('../middleware/authMiddleware');
 const multer = require('multer');
 const path = require('path');
@@ -23,8 +23,11 @@ const storage = multer.diskStorage({
 
 const upload = multer({ storage });
 
+router.get('/profile/me', protect, getMyProfile);
+router.post('/bulk-import', protect, admin, bulkImportStudents);
+
 router.route('/')
-  .get(protect, getStudents)
+  .get(protect, admin, getStudents)
   .post(protect, admin, upload.single('profileImage'), addStudent);
   
 router.route('/:id')

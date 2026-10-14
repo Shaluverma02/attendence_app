@@ -9,7 +9,7 @@ dotenv.config();
 const cookieParser = require('cookie-parser');
 
 // Connect to database
-connectDB();
+connectDB().then(() => require('./services/autoAbsent').startAutoAbsentScheduler());
 
 const app = express();
 
@@ -20,8 +20,20 @@ app.use(express.json());
 app.use(cookieParser());
 
 // Enable CORS
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:5174',
+  'http://127.0.0.1:5174'
+];
 app.use(cors({
-  origin: 'http://localhost:5173', // Frontend URL
+  origin: function (origin, callback) {
+    if (!origin || allowedOrigins.indexOf(origin) !== -1) {
+      callback(null, true);
+    } else {
+      callback(null, origin); // Allow dev origins flexibly
+    }
+  },
   credentials: true
 }));
 
@@ -33,6 +45,10 @@ app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/students', require('./routes/studentRoutes'));
 app.use('/api/attendance', require('./routes/attendanceRoutes'));
 app.use('/api/face', require('./routes/faceRoutes'));
+app.use('/api/settings', require('./routes/settingsRoutes'));
+app.use('/api/holidays', require('./routes/holidayRoutes'));
+app.use('/api/portal', require('./routes/portalRoutes'));
+app.use('/api/manage', require('./routes/managementRoutes'));
 
 app.get('/', (req, res) => {
   res.send('API is running...');

@@ -1,0 +1,100 @@
+// Uses an isolated database and removes only fixtures created by this run.
+require('dotenv').config({quiet:true});
+const assert=require('node:assert/strict');
+const express=require('express');const cookieParser=require('cookie-parser');const jwt=require('jsonwebtoken');const mongoose=require('mongoose');const fs=require('fs/promises');const path=require('path');
+const User=require('../models/User');const Student=require('../models/Student');const Settings=require('../models/Settings');const Holiday=require('../models/Holiday');const Attendance=require('../models/Attendance');const Leave=require('../models/LeaveRequest');const Notification=require('../models/Notification');
+const SchoolClass=require('../models/SchoolClass');const Announcement=require('../models/Announcement');const Audit=require('../models/AuditLog');
+const {attendanceDay}=require('../utils/attendanceTime');const {attendanceTarget}=require('../utils/attendanceTarget');
+const ids={};let server;let photoPath;
+async function main(){
+  assert.equal(attendanceTarget(6,10,75).daysNeeded,6);assert.equal(attendanceTarget(9,10,75).daysNeeded,0);assert.equal(attendanceTarget(9,10,100).achievable,false);assert.equal(attendanceTarget(0,0,75).percentage,null);
+  await mongoose.connect(process.env.DB_CONNECT,{dbName:`attendly_portal_test_${Date.now()}`,serverSelectionTimeoutMS:5000});
+  await Promise.all([Leave.init(),Notification.init(),Holiday.init(),SchoolClass.init()]);
+  const admin=await User.create({name:'Test Admin',email:'admin@portal.test',password:'Original123!',role:'admin'});ids.admin=admin._id;
+  const user=await User.create({name:'Test Student',email:'student@portal.test',password:'Original123!',role:'student'});ids.user=user._id;
+  const other=await User.create({name:'Other Student',email:'other@portal.test',password:'Original123!',role:'student'});ids.other=other._id;
+  const student=await Student.create({userId:user._id,rollNumber:'TEST001',branch:'CS',course:'BCA',semester:'1'});ids.student=student._id;
+  await Student.create({userId:other._id,rollNumber:'TEST002',branch:'CS',course:'BCA',semester:'1'});
+  const settings=await Settings.create({key:'global_settings',timeWindow:{enabled:false},minAttendancePercentage:75});ids.settings=settings._id;
+  const app=express();app.use(express.json());app.use(cookieParser());app.use('/api/portal',require('../routes/portalRoutes'));app.use('/api/attendance',require('../routes/attendanceRoutes'));app.use('/api/manage',require('../routes/managementRoutes'));app.use('/api/auth',require('../routes/authRoutes'));app.use('/api/holidays',require('../routes/holidayRoutes'));
+  server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));const base=`http://127.0.0.1:${server.address().port}/api`;
+  const token=person=>`jwt=${jwt.sign({id:person._id},process.env.JWT_SECRET)}`;
+  const request=async(url,person=user,method='GET',body,expected=200)=>{const headers={};if(person)headers.Cookie=token(person);if(body&&!(body instanceof FormData))headers['Content-Type']='application/json';const result=await fetch(base+url,{method,headers,body:body instanceof FormData?body:body?JSON.stringify(body):undefined});const data=await result.json();assert.equal(result.status,expected,JSON.stringify(data));return data;};
+  await request('/portal/leaves',null,'GET',undefined,401);await request('/portal/admin/leaves',user,'GET',undefined,401);
+  const today=attendanceDay().date;let sunday=new Date(`${today}T00:00:00Z`);sunday.setUTCDate(sunday.getUTCDate()+((7-sunday.getUTCDay())%7)+7);const start=sunday.toISOString().slice(0,10);const monday=new Date(sunday.getTime()+86400000).toISOString().slice(0,10);const tuesday=new Date(sunday.getTime()+2*86400000).toISOString().slice(0,10);
+  const holiday=await Holiday.create({date:tuesday,reason:'Test campus holiday',markedBy:admin._id});ids.holiday=holiday._id;
+  const leave=await request('/portal/leaves',user,'POST',{startDate:start,endDate:tuesday,reason:'Medical leave'},201);
+  await request('/portal/leaves',user,'POST',{startDate:monday,endDate:monday,reason:'Overlap'},409);
+  await request(`/portal/admin/leaves/${leave._id}`,admin,'PATCH',{status:'Approved',decisionReason:'Medical leave approved'});
+  assert.equal(await Attendance.countDocuments({studentId:student._id,status:'Leave'}),1);
+  assert.equal(attendanceDay((await Attendance.findOne({studentId:student._id})).date).date,monday);
+  await request(`/portal/admin/leaves/${leave._id}`,admin,'PATCH',{status:'Rejected',decisionReason:'Again'},409);
+  const calendar=await request('/portal/holidays');assert.ok(calendar.some(item=>item.date===start&&item.type==='Weekly'));assert.ok(calendar.some(item=>item.date===tuesday&&item.reason==='Test campus holiday'));
+  const notifications=await request('/portal/notifications');const notice=notifications.find(item=>item.key===`leave:${leave._id}`);assert.ok(notice);assert.equal(notice.readAt,null);
+  await request(`/portal/notifications/${notice._id}/read`,other,'PATCH',{},404);await request(`/portal/notifications/${notice._id}/read`,user,'PATCH',{});assert.ok((await request('/portal/notifications')).find(item=>item._id===notice._id).readAt);
+  const rejectionDate=new Date(sunday.getTime()+3*86400000).toISOString().slice(0,10);const rejection=await request('/portal/leaves',user,'POST',{startDate:rejectionDate,endDate:rejectionDate,reason:'Personal leave'},201);await request(`/portal/admin/leaves/${rejection._id}`,admin,'PATCH',{status:'Rejected',decisionReason:'Examination day'});assert.equal(await Attendance.countDocuments({studentId:student._id}),1);
+  await request('/portal/password',user,'PUT',{currentPassword:'wrong',newPassword:'Updated123!'},400);await request('/portal/password',user,'PUT',{currentPassword:'Original123!',newPassword:'Updated123!'});assert.ok(await (await User.findById(user._id)).matchPassword('Updated123!'));
+  const invalid=new FormData();invalid.append('profileImage',new Blob(['not an image']),'bad.png');await request('/portal/photo',user,'POST',invalid,400);
+  const photo=new FormData();photo.append('profileImage',new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDZkAAAAASUVORK5CYII=','base64')],{type:'image/png'}),'test.png');const uploaded=await request('/portal/photo',user,'POST',photo);photoPath=path.join(__dirname,'..',uploaded.profileImage);assert.equal((await User.findById(user._id)).profileImage,uploaded.profileImage);
+  await request('/portal/target?target=101',user,'GET',undefined,400);assert.equal((await request('/portal/target')).marked,0);await request('/attendance/me/summary?startDate=2026-02-30&endDate=2026-03-01',user,'GET',undefined,400);
+  let working=new Date(`${today.slice(0,7)}-01T00:00:00Z`);while(working.getUTCDay()===0)working=new Date(working.getTime()+86400000);const workingDate=working.toISOString().slice(0,10);
+  if(workingDate<=today){
+    await Attendance.create({studentId:student._id,date:new Date(`${workingDate}T12:00:00+05:30`),status:'Absent',markedBy:'SYSTEM_AUTO'});
+    assert.ok((await request('/portal/notifications')).some(item=>item.key.startsWith('low:')));
+    assert.equal((await request('/portal/target')).daysNeeded,3);
+    assert.equal((await request('/attendance/me/summary',other)).rows[0].totalAbsent,0);
+  }
+  const parallel=await Promise.all([1,2].map(()=>fetch(base+'/portal/leaves',{method:'POST',headers:{Cookie:token(user),'Content-Type':'application/json'},body:JSON.stringify({startDate:rejectionDate,endDate:rejectionDate,reason:'Concurrent request test'})})));
+  assert.deepEqual(parallel.map(response=>response.status).sort(),[201,409]);
+  const publicResult=await request('/attendance/public/lookup',null,'POST',{rollNumber:' test001 '});
+  assert.equal(publicResult.rollNumber,'TEST001');
+  const ownSummary=await request('/attendance/me/summary');
+  assert.equal(publicResult.percentage,ownSummary.rows[0].percentage);
+  assert.deepEqual(Object.keys(publicResult).sort(),['rollNumber','startDate','endDate','totalPresent','totalAbsent','totalLeave','percentage','days'].sort());
+  assert.ok(publicResult.days.every(day=>Object.keys(day).length===2));
+  await request('/attendance/public/lookup',null,'POST',{rollNumber:'.*'},404);
+  await request('/attendance/public/lookup',null,'POST',{rollNumber:'TEST001',startDate:'2026-02-30',endDate:today},400);
+  console.log('PASS: public attendance without login, exact roll matching, shared percentage, date validation and restricted response.');
+  await request('/manage/classes',user,'GET',undefined,403);
+  await request('/auth/register',null,'POST',{name:'Escalation',email:'no@portal.test',password:'Test123456',role:'admin'},403);
+  const teacher=await request('/manage/teachers',admin,'POST',{name:'Test Teacher',email:'teacher@portal.test',password:'Teacher123!'},201);ids.teacher=teacher._id;
+  const staff={_id:teacher._id};
+  const aClass=await request('/manage/classes',admin,'POST',{name:'BCA 1',section:'A',branch:'CS',course:'BCA',semester:'1'},201);
+  const bClass=await request('/manage/classes',admin,'POST',{name:'BCA 1',section:'B',branch:'CS',course:'BCA',semester:'1'},201);ids.classes=[aClass._id,bClass._id];
+  await request(`/manage/classes/${aClass._id}`,admin,'PATCH',{teacherIds:[teacher._id]});
+  await request(`/manage/classes/${aClass._id}/students`,admin,'POST',{studentIds:[String(student._id)]});
+  const otherStudent=await Student.findOne({userId:other._id});await request(`/manage/classes/${bClass._id}/students`,admin,'POST',{studentIds:[String(otherStudent._id)]});
+  assert.equal((await request('/manage/classes',staff)).length,1);assert.equal((await request('/manage/students',staff)).length,1);
+  await request('/attendance/student/TEST002',staff,'GET',undefined,403);
+  await request(`/manage/students?classId=${bClass._id}`,staff,'GET',undefined,403);await request('/manage/teachers',staff,'GET',undefined,401);
+  const corrected=workingDate<=today?workingDate:today;
+  if(new Date(corrected).getUTCDay()!==0){
+    await request('/manage/bulk-attendance',staff,'POST',{date:corrected,status:'Present',reason:'Verified classroom attendance',studentIds:[String(student._id)]});
+    await request('/manage/bulk-attendance',staff,'POST',{date:corrected,status:'Absent',reason:'Unauthorized test',studentIds:[String(otherStudent._id)]},403);
+    const record=await Attendance.findOne({studentId:student._id,date:{$gte:new Date(`${corrected}T00:00:00+05:30`),$lt:new Date(new Date(`${corrected}T00:00:00+05:30`).getTime()+86400000)}});assert.equal(record.status,'Present');assert.equal(record.auditHistory.at(-1).reason,'Verified classroom attendance');
+  }
+  await request('/manage/bulk-attendance',admin,'POST',{date:start,status:'Absent',reason:'Sunday test',studentIds:[String(student._id)]},400);
+  const classNotice=await request('/manage/announcements',staff,'POST',{title:'Class notice',body:'Bring your textbook',classId:aClass._id},201);
+  const allNotice=await request('/manage/announcements',admin,'POST',{title:'Campus notice',body:'General update'},201);ids.announcements=[classNotice._id,allNotice._id];
+  await request('/manage/announcements',staff,'POST',{title:'Foreign class',body:'Blocked',classId:bClass._id},403);
+  await request('/manage/announcements',staff,'POST',{title:'All students',body:'Blocked'},403);
+  assert.equal((await request('/manage/announcements/me',user)).length,2);assert.equal((await request('/manage/announcements/me',other)).length,1);
+  assert.ok((await request('/portal/notifications')).some(item=>item.key===`announcement:${classNotice._id}`));
+  const report=await request('/manage/reports',staff);assert.equal(report.rows.length,1);assert.equal(report.rows[0].className,'BCA 1 / A');assert.ok(report.trends.length);
+  await request(`/manage/reports?classId=${bClass._id}`,staff,'GET',undefined,403);
+  const excel=await fetch(base+'/manage/reports/download?format=xlsx',{headers:{Cookie:token(staff)}});assert.equal(excel.status,200);const workbook=new(require('exceljs').Workbook)();await workbook.xlsx.load(Buffer.from(await excel.arrayBuffer()));assert.equal(workbook.worksheets.length,2);assert.equal(workbook.getWorksheet('Summary').getCell('B3').value,'TEST001');assert.equal(workbook.getWorksheet('Summary').rowCount,3);
+  const pdf=await fetch(base+'/manage/reports/download?format=pdf',{headers:{Cookie:token(staff)}});assert.equal(pdf.status,200);const pdfBytes=Buffer.from(await pdf.arrayBuffer());assert.equal(pdfBytes.toString('ascii',0,5),'%PDF-');assert.ok(pdfBytes.length>1000);
+  const auditLog=await request('/manage/audit',admin);assert.ok(auditLog.some(item=>item.action==='ATTENDANCE_CORRECTED'));assert.ok(auditLog.some(item=>item.action==='CLASS_CREATED'));await request('/manage/audit',staff,'GET',undefined,401);
+  const holidayChange=await request('/holidays',admin,'POST',{date:today,reason:'Audit fixture holiday'});
+  await request('/holidays',admin,'POST',{date:today,reason:'Updated audit fixture reason'});
+  await request(`/holidays/${holidayChange._id}`,admin,'DELETE');
+  const holidayAudit=await request('/manage/audit?action=HOLIDAY_UPDATED',admin);assert.equal(holidayAudit[0].before.reason,'Audit fixture holiday');assert.equal(holidayAudit[0].after.reason,'Updated audit fixture reason');
+  await request(`/manage/announcements/${classNotice._id}`,staff,'DELETE');assert.equal((await request('/manage/announcements/me',user)).length,1);
+  console.log('PASS: class/section assignment, teacher role restrictions, bulk attendance/audit, audience-filtered announcements, notification integration, trends, scoped XLSX and PDF reports.');
+  console.log('PASS: authenticated APIs, leave approval/rejection, overlap protection, Sunday/manual holidays, notifications/read ownership, password hashing, photo upload, target calculator, date validation.');
+}
+main().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{
+  if(server)await new Promise(resolve=>server.close(resolve));
+  if(mongoose.connection.readyState===1){const userIds=[ids.admin,ids.user,ids.other,ids.teacher].filter(Boolean);await Promise.all([Notification.deleteMany({userId:{$in:userIds}}),Leave.deleteMany({studentId:ids.student}),Attendance.deleteMany({studentId:ids.student}),Student.deleteMany({userId:{$in:userIds}}),User.deleteMany({_id:{$in:userIds}}),Settings.deleteMany({_id:ids.settings}),Holiday.deleteMany({_id:ids.holiday}),SchoolClass.deleteMany({_id:{$in:ids.classes||[]}}),Announcement.deleteMany({createdBy:{$in:userIds}}),Audit.deleteMany({actorId:{$in:userIds}})]);await mongoose.disconnect();}
+  if(photoPath)await fs.unlink(photoPath).catch(()=>{});
+});

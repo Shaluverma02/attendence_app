@@ -1,0 +1,40 @@
+.student-create { max-width: 1250px; margin: auto; }
+.create-back { display: inline-flex; gap: 8px; align-items: center; color: #8390a5; font-size: 12px; text-decoration: none; margin-bottom: 24px; }
+.create-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 28px; }
+.create-heading > div > span { color: #8b94a8; font-size: 10px; letter-spacing: 1.7px; font-weight: 700; }
+.create-heading h1 { font-size: 30px; font-weight: 750; letter-spacing: -1px; margin: 8px 0; }
+.create-heading p { color: #8c96a9; font-size: 12px; margin: 0; line-height: 1.8; }
+.create-heading-icon { display: grid; place-items: center; color: #6366f1; background: #e9edff; border-radius: 15px; width: 56px; height: 56px; font-size: 25px; flex-shrink: 0; }
+.create-layout { display: grid; grid-template-columns: minmax(0,1fr) 270px; gap: 24px; align-items: start; }
+.create-form { border: 1px solid #e5eaf3; background: white; border-radius: 16px; overflow: hidden; }
+.create-section { padding: 26px 30px; border-bottom: 1px solid #edf0f6; }
+.create-section-title { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+.create-section-title > span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; color: #6366f1; background: #f0f3ff; font-size: 17px; }
+.create-section-title h2 { font-size: 14px; color: #33415c; font-weight: 700; margin: 0; }
+.create-section-title p { font-size: 10px; color: #929bad; margin: 5px 0 0; }
+.create-section-title > small { margin-left: auto; color: #c6ccd8; font-weight: 700; font-size: 20px; }
+.create-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px; }
+.create-fields label { display: block; margin-bottom: 8px; color: #65718a; font-size: 11px; font-weight: 600; }
+.create-fields label span { color: #818cf8; }
+.create-fields .form-control,.create-fields .form-select { border: 1px solid #e1e6ef !important; background: #fbfcfe !important; font-size: 12px !important; padding: 12px 14px !important; }
+.create-fields input::placeholder { color: #a3adbf; }
+.create-fields small,.create-hint { display: block; color: #9aa4b6; font-size: 10px; margin: 10px 0 0; line-height: 1.8; }
+.create-wide { grid-column: 1 / -1; }
+.create-password { position: relative; }
+.create-password .form-control { padding-right: 48px !important; }
+.create-password button { position: absolute; top: 4px; bottom: 4px; right: 5px; width: 38px; background: transparent; border: none; color: #8692a7; }
+.create-actions { padding: 22px 30px; display: flex; align-items: center; justify-content: space-between; gap: 16px; background: #fdfdff; }
+.create-actions > span { font-size: 10px; color: #9aa4b6; }
+.create-actions > div { display: flex; gap: 10px; }
+.create-actions .btn { font-size: 12px; border-radius: 9px; padding: 10px 18px; }
+.create-actions .btn-primary-custom { font-size: 12px; background: #5755d9; padding: 11px 18px; }
+.create-aside { display: flex; flex-direction: column; gap: 20px; }
+.enrollment-note { background: #eef2ff; border: 1px solid #e1e7ff; border-radius: 14px; padding: 24px; }
+.create-aside h3 { font-size: 15px; line-height: 1.5; font-weight: 700; margin: 16px 0 10px; color: #434777; }
+.create-aside p { font-size: 11px; line-height: 1.8; color: #818aac; }
+.enrollment-note ul { padding-left: 15px; color: #707b9f; font-size: 10px; line-height: 2.2; margin-top: 18px; }
+.create-import { background: white; border: 1px solid #e5eaf3; border-radius: 14px; padding: 24px; }
+.create-import > svg { color: #6366f1; font-size: 20px; }
+.create-import a { color: #6366f1; font-size: 11px; text-decoration: none; display: inline-flex; gap: 8px; align-items: center; }
+@media(max-width:1100px) { .create-layout { grid-template-columns: 1fr; } .create-aside { display: grid; grid-template-columns: 1fr 1fr; } }
+@media(max-width:600px) { .create-fields,.create-aside { grid-template-columns: 1fr; } .create-section { padding: 22px 18px; } .create-heading h1 { font-size: 26px; } .create-actions { padding: 20px 18px; flex-direction: column; align-items: flex-start; } .create-actions > div { width: 100%; } .create-actions .btn-primary-custom { flex: 1; } }
