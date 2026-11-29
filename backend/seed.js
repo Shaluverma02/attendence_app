@@ -5,29 +5,38 @@ const connectDB = require('./config/db');
 
 dotenv.config();
 
-connectDB();
-
 const seedAdmin = async () => {
   try {
-    const adminExists = await User.findOne({ email: 'admin@example.com' });
-    
-    if (adminExists) {
-      console.log('Admin already exists');
-      process.exit();
+    await connectDB();
+    const email = (process.env.ADMIN_EMAIL || 'admin@example.com').trim().toLowerCase();
+    const password = process.env.ADMIN_PASSWORD;
+
+    if (!password || password.length < 6) {
+      throw new Error('ADMIN_PASSWORD must be at least 6 characters');
     }
 
-    await User.create({
-      name: 'Super Admin',
-      email: 'admin@example.com',
-      password: 'password123',
-      role: 'admin'
-    });
+    const admin = await User.findOne({ email });
+    if (admin) {
+      admin.name = 'Super Admin';
+      admin.password = password;
+      admin.role = 'admin';
+      await admin.save();
+      console.log(`Admin password updated: ${email}`);
+    } else {
+      await User.create({
+        name: 'Super Admin',
+        email,
+        password,
+        role: 'admin'
+      });
+      console.log(`Admin created: ${email}`);
+    }
 
-    console.log('Admin created: admin@example.com / password123');
-    process.exit();
+    await mongoose.disconnect();
   } catch (error) {
     console.error(error);
-    process.exit(1);
+    if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
+    process.exitCode = 1;
   }
 };
 

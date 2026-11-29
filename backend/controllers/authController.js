@@ -1,9 +1,10 @@
 const User = require('../models/User');
 const Student = require('../models/Student');
 const jwt = require('jsonwebtoken');
+const jwtSecret = require('../utils/jwtSecret');
 
 const generateToken = (res, id) => {
-  const token = jwt.sign({ id }, process.env.JWT_SECRET || 'fallback_secret_key_attendance', {
+  const token = jwt.sign({ id }, jwtSecret, {
     expiresIn: '30d',
   });
 

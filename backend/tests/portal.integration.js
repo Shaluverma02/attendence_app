@@ -20,6 +20,13 @@ async function main(){
   server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));const base=`http://127.0.0.1:${server.address().port}/api`;
   const token=person=>`jwt=${jwt.sign({id:person._id},process.env.JWT_SECRET)}`;
   const request=async(url,person=user,method='GET',body,expected=200)=>{const headers={};if(person)headers.Cookie=token(person);if(body&&!(body instanceof FormData))headers['Content-Type']='application/json';const result=await fetch(base+url,{method,headers,body:body instanceof FormData?body:body?JSON.stringify(body):undefined});const data=await result.json();assert.equal(result.status,expected,JSON.stringify(data));return data;};
+  const loginResponse=await fetch(`${base}/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'admin@portal.test',password:'Original123!'})});
+  assert.equal(loginResponse.status,200);
+  const loginCookie=loginResponse.headers.get('set-cookie');
+  assert.match(loginCookie,/jwt=/);
+  const sessionResponse=await fetch(`${base}/auth/me`,{headers:{Cookie:loginCookie.split(';')[0]}});
+  assert.equal(sessionResponse.status,200);
+  assert.equal((await sessionResponse.json()).role,'admin');
   await request('/portal/leaves',null,'GET',undefined,401);await request('/portal/admin/leaves',user,'GET',undefined,401);
   const today=attendanceDay().date;let sunday=new Date(`${today}T00:00:00Z`);sunday.setUTCDate(sunday.getUTCDate()+((7-sunday.getUTCDay())%7)+7);const start=sunday.toISOString().slice(0,10);const monday=new Date(sunday.getTime()+86400000).toISOString().slice(0,10);const tuesday=new Date(sunday.getTime()+2*86400000).toISOString().slice(0,10);
   const holiday=await Holiday.create({date:tuesday,reason:'Test campus holiday',markedBy:admin._id});ids.holiday=holiday._id;
