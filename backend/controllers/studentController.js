@@ -80,7 +80,8 @@ const bulkImportStudents = async (req, res) => {
       const branch = s.branch?.trim() || 'General';
       const course = s.course?.trim() || 'B.Tech';
       const semester = s.semester?.toString()?.trim() || '1';
-      const password = s.password?.trim() || `${rollNumber}@123`;
+      // First-time login password is the Roll Number itself, and mustChangePassword is set to true
+      const password = s.password?.trim() || rollNumber;
 
       if (!name || !email || !rollNumber) {
         skippedCount++;
@@ -108,6 +109,7 @@ const bulkImportStudents = async (req, res) => {
           email,
           password,
           role: 'student',
+          mustChangePassword: true,
         });
 
         await Student.create({
@@ -116,6 +118,7 @@ const bulkImportStudents = async (req, res) => {
           branch,
           course,
           semester,
+          biometricEnrollId: rollNumber,
         });
 
         createdCount++;

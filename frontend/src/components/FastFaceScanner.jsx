@@ -1,16 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import * as faceapi from 'face-api.js';
+import { loadFaceCaptureModels, detectCaptureFace, captureFaceDescriptor } from '../services/faceCapture';
 import { createBlinkDetector } from './blinkDetection';
 
-let modelsPromise;
-const loadModels = () => {
-  if (!modelsPromise) modelsPromise = Promise.all([
-    faceapi.nets.tinyFaceDetector.loadFromUri('/models'),
-    faceapi.nets.faceLandmark68Net.loadFromUri('/models'),
-    faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
-  ]).catch(error => { modelsPromise = null; throw error; });
-  return modelsPromise;
-};
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const ear = points => (distance(points[1],points[5])+distance(points[2],points[4])) / (2*distance(points[0],points[3]));
 
@@ -32,7 +23,7 @@ export default function FastFaceScanner({ onFaceScanned, buttonText, scanningTex
   };
   const initialize = async () => {
     setModelError(false); setStatus('Loading face models…');
-    try { await loadModels(); if(mounted.current) { setReady(true);setStatus('Ready. Start your camera to continue.'); } }
+    try { await loadFaceCaptureModels(); if(mounted.current) { setReady(true);setStatus('Ready. Start your camera to continue.'); } }
     catch { if(mounted.current) {setModelError(true);setStatus('Could not load face models. Please retry.');} }
   };
   useEffect(()=>{
@@ -55,34 +46,34 @@ export default function FastFaceScanner({ onFaceScanned, buttonText, scanningTex
       const frame = document.createElement('canvas');
       frame.width=video.current.videoWidth || 640;frame.height=video.current.videoHeight || 480;
       const context=frame.getContext('2d');
-      const deadline=performance.now()+35000;
-      timer.current=setTimeout(()=>{if(active()){setStatus('Scan timed out. Try again with better lighting.');stop();}},35000);
+      const deadline=performance.now()+60000;
+      let phase = 'face';
+      timer.current=setTimeout(()=>{if(active()){setStatus(phase === 'face' ? 'No clear face detected. Move closer to the camera with light on your face, then retry.' : phase === 'blink' ? 'Blink not detected. Keep your eyes open first, then close them for one second and open them. Retry the scan.' : 'Face processing took too long. Close other busy tabs and retry.');stop();}},60000);
       const blink = createBlinkDetector();let verified=!checkLiveness;
-      const fastOptions=new faceapi.TinyFaceDetectorOptions({inputSize:224,scoreThreshold:0.5});
-      const largerOptions=new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:0.5});
       let misses=0;
       setStatus(checkLiveness?'Look at the camera and blink naturally.':scanningText || 'Looking for your face…');
       while(active() && performance.now()<deadline) {
         if(video.current.readyState<2) {await new Promise(resolve=>setTimeout(resolve,50));continue;}
         // Freeze one frame so landmarks and recognition use the same image.
         context.drawImage(video.current,0,0,frame.width,frame.height);
-        const task=faceapi.detectSingleFace(frame,misses>=5?largerOptions:fastOptions).withFaceLandmarks();
-        const detected=await task;
+        const detected=await detectCaptureFace(frame,misses);
         if(!active()) return;
-        if(!detected) {misses++;blink.reset();setStatus('Move your face into the frame and keep the lighting clear.');}
+        if(!detected) {misses++;if(misses>=5) {blink.reset();phase='face';}setStatus('Move your face into the frame and keep the lighting clear.');}
         else {
           misses=0;
           if(!verified) {
+            phase='blink';
             const value=(ear(detected.landmarks.getLeftEye())+ear(detected.landmarks.getRightEye()))/2;
             verified = blink.update(value, performance.now());
             setStatus(verified?'Blink verified. Capturing face…':blink.calibrated?'Close your eyes for a moment, then open them.':'Keep your eyes open and look at the camera…');
           }
           if(verified) {
+            phase='descriptor';
+            setStatus('Capturing your face, please wait...');
             // Descriptor calculation runs only once, after the blink check.
-            const result=await new faceapi.ComputeSingleFaceDescriptorTask(Promise.resolve(detected), frame);
+            const descriptor=await captureFaceDescriptor(frame, detected);
             if(!active()) return;
-            if(result) {
-              const descriptor=Array.from(result.descriptor);
+            if(descriptor) {
               setStatus('Face captured. Processing…');stop();
               await onFaceScanned(descriptor,{livenessVerified:checkLiveness});return;
             }

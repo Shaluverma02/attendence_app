@@ -27,6 +27,13 @@ const settingsSchema = new mongoose.Schema({
     type: Number,
     default: 75,
   },
+  biometricDevice: {
+    enabled: { type: Boolean, default: false },
+    deviceType: { type: String, default: 'HTTP_PUSH_WEBHOOK' }, // 'HTTP_PUSH_WEBHOOK', 'ZKTECO_ADMS', 'eSSL'
+    secretKey: { type: String, default: 'biometric_secret_key_2026' },
+    allowedDeviceIds: { type: [String], default: ['DEVICE_001'] },
+    autoCreateAttendance: { type: Boolean, default: true },
+  },
   autoAbsentLastCompletedDate: { type: Date, default: null },
 }, {
   timestamps: true,

@@ -34,8 +34,12 @@ const attendanceSchema = new mongoose.Schema({
   },
   markedBy: {
     type: String,
-    enum: ['AI_FACE', 'ADMIN_MANUAL', 'FACULTY', 'SYSTEM_AUTO'],
+    enum: ['AI_FACE', 'ADMIN_MANUAL', 'FACULTY', 'SYSTEM_AUTO', 'BIOMETRIC_DEVICE'],
     default: 'AI_FACE',
+  },
+  deviceId: {
+    type: String,
+    default: '',
   },
   overrideReason: {
     type: String,

@@ -13,6 +13,15 @@ const verificationLogSchema = new mongoose.Schema({
   similarityScore: {
     type: Number,
   },
+  method: {
+    type: String,
+    enum: ['FACE', 'BIOMETRIC_DEVICE', 'MANUAL'],
+    default: 'FACE',
+  },
+  deviceId: {
+    type: String,
+    default: '',
+  },
   timestamp: {
     type: Date,
     default: Date.now,

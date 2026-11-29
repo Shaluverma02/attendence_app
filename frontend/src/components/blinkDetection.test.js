@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createBlinkDetector } from './blinkDetection.js';
 
 test('captures a full blink for different natural eye ratios', () => {
-  for (const ratio of [0.20, 0.25, 0.32]) {
+  for (const ratio of [0.10, 0.14, 0.20, 0.25, 0.32]) {
     const blink = createBlinkDetector();
     for (let i = 0; i < 5; i++) assert.equal(blink.update(ratio, i * 100), false);
     assert.equal(blink.calibrated, true);

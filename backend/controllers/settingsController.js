@@ -20,7 +20,7 @@ const getSettings = async (req, res) => {
 // @route   PUT /api/settings
 const updateSettings = async (req, res) => {
   try {
-    const { campusGeoFence, livenessDetection, timeWindow, minAttendancePercentage } = req.body;
+    const { campusGeoFence, livenessDetection, timeWindow, minAttendancePercentage, biometricDevice } = req.body;
     let settings = await Settings.findOne({ key: 'global_settings' });
     if (!settings) {
       settings = new Settings({ key: 'global_settings' });
@@ -36,6 +36,9 @@ const updateSettings = async (req, res) => {
       settings.timeWindow = merged;
     }
     if (minAttendancePercentage !== undefined) settings.minAttendancePercentage = minAttendancePercentage;
+    if (biometricDevice !== undefined) {
+      settings.biometricDevice = { ...settings.biometricDevice.toObject(), ...biometricDevice };
+    }
 
     await settings.save();
     res.json(settings);

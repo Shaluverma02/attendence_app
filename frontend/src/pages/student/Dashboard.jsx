@@ -2,13 +2,14 @@ import React, { useContext, useState, useEffect } from 'react';
 import { AuthContext } from '../../context/AuthContext';
 import { Routes, Route, useNavigate } from 'react-router-dom';
 import Sidebar from '../../components/Sidebar';
+import StudentOverview from './Overview';
 import CameraPage from './CameraPage';
 import AttendanceHistory from './AttendanceHistory';
+import SubjectAttendance from './SubjectAttendance';
 import { TargetCalculator, LeaveRequests, Notifications, HolidayCalendar, ProfileSettings } from './PortalPages';
 import { Announcements } from '../admin/ManagementPages';
 import '../admin/AddStudent.css';
 import api from '../../services/api';
-import StudentOverview from './Overview';
 import '../admin/AdminDashboard.css';
 import './StudentDashboard.css';
 import { FiGrid, FiCamera, FiCheckCircle, FiCalendar, FiPieChart, FiSend, FiBell, FiSettings } from 'react-icons/fi';
@@ -17,7 +18,8 @@ const navItems = [
   { path: '/student', icon: <FiGrid />, label: 'Overview' },
   { path: '/student/register-face', icon: <FiCamera />, label: 'Face Registration' },
   { path: '/student/mark-attendance', icon: <FiCheckCircle />, label: 'Mark Attendance' },
-  { path: '/student/my-attendance', icon: <FiCalendar />, label: 'Attendance History' },
+  { path: '/student/my-attendance', icon: <FiCalendar />, label: 'Daily Attendance' },
+  { path: '/student/subject-attendance', icon: <FiCalendar />, label: 'Subject Attendance' },
   { path: '/student/target', icon: <FiPieChart />, label: 'Attendance Target' },
   { path: '/student/leaves', icon: <FiSend />, label: 'Leave Requests' },
   { path: '/student/notifications', icon: <FiBell />, label: 'Notifications' },
@@ -66,6 +68,7 @@ const StudentDashboard = () => {
           <Route path="/register-face" element={<CameraPage key="register" mode="register" studentProfile={studentProfile} onProfileUpdated={fetchProfile} />} />
           <Route path="/mark-attendance" element={<CameraPage key="mark" mode="mark" studentProfile={studentProfile} />} />
           <Route path="/my-attendance" element={<AttendanceHistory />} />
+          <Route path="/subject-attendance" element={<SubjectAttendance />} />
           <Route path="/target" element={<TargetCalculator />} />
           <Route path="/leaves" element={<LeaveRequests />} />
           <Route path="/notifications" element={<Notifications />} />

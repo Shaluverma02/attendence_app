@@ -7,7 +7,7 @@ export function createBlinkDetector() {
     update(value, now) {
       if (!Number.isFinite(value) || value <= 0) return false;
       if (baseline === null) {
-        if (value < 0.16) return false;
+        if (value < 0.08 || value > 0.6) return false;
         samples.push(value);
         if (samples.length >= 5) baseline = [...samples].sort((a, b) => a - b)[2];
         return false;

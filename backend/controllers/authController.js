@@ -53,6 +53,7 @@ const loginUser = async (req, res) => {
         role: user.role,
         profileImage: user.profileImage,
         studentProfile: studentProfile || undefined,
+        mustChangePassword: Boolean(user.mustChangePassword),
       });
     } else {
       res.status(401).json({ message: 'Invalid email or password' });

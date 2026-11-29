@@ -1,3 +1,4 @@
+const {studentAnnouncements}=require('../services/announcementAudience');
 const router = require('express').Router();
 const mongoose = require('mongoose');
 const multer = require('multer');
@@ -65,7 +66,7 @@ router.get('/notifications',wrap(async(req,res)=>{
   else await Notification.deleteOne({userId:req.user._id,key:`low:${today.slice(0,7)}`});
   for(const holiday of holidays)await notify(req.user._id,`holiday:${holiday._id}:${holiday.updatedAt.getTime()}`,'Upcoming holiday',`${holiday.date}: ${holiday.reason}`,'/student/holidays');
   for(const leave of decisions)await notify(req.user._id,`leave:${leave._id}`,`Leave ${leave.status.toLowerCase()}`,`${leave.startDate} to ${leave.endDate}: ${leave.decisionReason}`,'/student/leaves');
-  const announcements = await Announcement.find({$or:[{classId:null},...(student.classId?[{classId:student.classId}]:[])]}).sort({createdAt:-1}).limit(50).lean();
+  const announcements = await Announcement.find(studentAnnouncements(student.classId)).sort({createdAt:-1}).limit(50).lean();
   for(const item of announcements)await notify(req.user._id, "announcement:"+item._id, item.title, item.body, '/student/announcements');
   res.json(await Notification.find({userId:req.user._id}).sort({createdAt:-1}).limit(100).lean());
 }));

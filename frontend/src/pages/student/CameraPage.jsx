@@ -37,7 +37,7 @@ export default function CameraPage({ studentProfile, onProfileUpdated, mode }) {
         : { rollNumber: studentProfile.rollNumber, liveDescriptor: descriptor, location: currentLocation, livenessVerified: Boolean(meta.livenessVerified) });
       setMessage({ type: 'success', text: result.data.message });
       if (registration) await onProfileUpdated?.();
-    } catch (err) { setMessage({ type: 'danger', text: err.response?.data?.message || err.message || 'Could not complete verification. Please try again.' }); }
+    } catch (err) { setMessage({ type: 'danger', text: err.response?.data?.message || (err.code === 'ECONNABORTED' ? 'The server did not respond in time. Check that the backend and database are running, then retry.' : err.message) || 'Could not complete verification. Please try again.' }); }
     finally { setBusy(false); }
   };
   const registered = studentProfile?.faceDescriptor?.length > 0;
